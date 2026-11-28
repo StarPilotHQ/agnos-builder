@@ -11,7 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-assert Path('/VERSION').read_text().strip() == '20.5.5'
+assert Path('/VERSION').read_text().strip() == '20.6.1'
 for name in ('crcmod', 'serial', 'kaitaistruct', 'capnp', 'aiohttp', 'jsonrpc', 'mapbox_earcut',
              'onnx', 'cv2', 'pyaudio', 'xattr', 'zmq'):
   importlib.import_module(name)
@@ -94,7 +94,7 @@ if name == 'setup':
     (ui.OPENPILOT_URL, '20.6'),
     ('https://installer.comma.ai/StarPilotHQ/stable', '20.6'),
     ('https://openpilot-test.comma.ai', '20.6'),
-    ('https://example.invalid/install', '20.5.5'),
+    ('https://example.invalid/install', '20.6.1'),
   )
 
   class StopBeforeDownload(BaseException):
