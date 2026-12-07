@@ -11,13 +11,13 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-assert Path('/VERSION').read_text().strip() == '20.8.2'
+assert Path('/VERSION').read_text().strip() == '20.8.3'
 for name in ('crcmod', 'serial', 'kaitaistruct', 'capnp', 'aiohttp', 'jsonrpc', 'mapbox_earcut',
              'onnx', 'cv2', 'pyaudio', 'xattr', 'zmq'):
   importlib.import_module(name)
 assert importlib.metadata.version('pycapnp') == '2.1.0'
 assert importlib.metadata.version('libusb1') == '3.1.0'
-assert importlib.metadata.version('comma-deps-raylib') == '6.0.0.1.post115'
+assert importlib.metadata.version('comma-deps-raylib') == '6.0.0.1.post116+starpilot.1'
 
 for name in ('libzmq.so.5', 'libusb-1.0.so.0', 'libstdc++.so.6', 'libgcc_s.so.1', 'libc.so.6', 'libm.so.6', 'libzstd.so.1'):
   ctypes.CDLL(name)
@@ -94,7 +94,7 @@ if name == 'setup':
     (ui.OPENPILOT_URL, '20.6'),
     ('https://installer.comma.ai/StarPilotHQ/stable', '20.6'),
     ('https://openpilot-test.comma.ai', '20.6'),
-    ('https://example.invalid/install', '20.8.2'),
+    ('https://example.invalid/install', '20.8.3'),
   )
 
   class StopBeforeDownload(BaseException):
