@@ -83,7 +83,7 @@ if command -v uv >/dev/null 2>&1; then
 fi
 
 kernel_ref="$(git -C "$DIR/agnos-kernel-sdm845" rev-parse HEAD 2>/dev/null || true)"
-[[ "$kernel_ref" == "2192ee796923a96c50974568dd17a3cc343d0a5f" ]]
+[[ "$kernel_ref" == "b5ae1fb9589f6aedf0ba80e5f64891bc01c384f9" ]]
 
 echo "StarPilot AGNOS inputs validated ($version, C3/Bluetooth, factory installer, WebRTC ICE fix)."
 
