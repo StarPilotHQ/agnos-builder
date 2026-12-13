@@ -25,7 +25,10 @@ expect_hash() {
 }
 
 version="$(tr -d '\n' < "$DIR/VERSION")"
-[[ "$version" == "20.8.3" ]]
+[[ "$version" == "20.8.3" ]] || {
+  echo "StarPilot VERSION mismatch: expected 20.8.3, got '$version'" >&2
+  exit 1
+}
 expect_hash userspace/graphics/raylib-c4/comma_deps_raylib-6.0.0.1.post116+starpilot.1-cp312-abi3-linux_aarch64.whl 2abc3b9cb82f8751ebc3e96f2fe87580af3eafc9a0e4d22967f6960c6efbecd6
 expect_hash userspace/root/usr/comma/setup e04c63448610dbeaf57c8139450f8a314a7430336f3b3fc71eab4714a64d3129
 expect_hash userspace/root/usr/comma/reset 3b088e5a51d0823f99228a78e778adf1d18ba3b43e4aac881c6b353292c09df4
