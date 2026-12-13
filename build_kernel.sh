@@ -2,6 +2,12 @@
 set -e
 
 DEFCONFIG=tici_defconfig
+GROUND_CONTROL=${GROUND_CONTROL:-0}
+case "$GROUND_CONTROL" in
+  0) ;;
+  1) : "${GC_FLASH_DIR:?}" "${GC_FLASH_REVISION:?}" "${GC_RELEASE_BASE:?}" "${GC_PUBLIC_KEY:?}" ;;
+  *) echo "GROUND_CONTROL must be 0 or 1" >&2; exit 1 ;;
+esac
 
 # Get directories and make sure we're in the correct spot to start the build
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
@@ -88,28 +94,13 @@ build_kernel() {
   cd $TMP_DIR
   cp $DIR/agnos-kernel-sdm845/out/arch/arm64/boot/Image-dtb .
 
-  # Make boot image
-  $TOOLS/mkbootimg \
-    --kernel Image-dtb \
-    --ramdisk /dev/null \
-    --cmdline "console=ttyMSM0,115200n8 isolcpus=6,7 quiet loglevel=3 earlycon=msm_geni_serial,0xA84000 androidboot.hardware=qcom androidboot.console=ttyMSM0 ehci-hcd.park=3 lpm_levels.sleep_disabled=1 service_locator.enable=1 androidboot.selinux=permissive firmware_class.path=/lib/firmware/updates net.ifnames=0 dyndbg=\"\"" \
-    --pagesize 4096 \
-    --base 0x80000000 \
-    --kernel_offset 0x8000 \
-    --ramdisk_offset 0x8000 \
-    --tags_offset 0x100 \
-    --output $BOOT_IMG.nonsecure
-
-  # le signing
-  openssl dgst -sha256 -binary $BOOT_IMG.nonsecure > $BOOT_IMG.sha256
-  openssl pkeyutl -sign -in $BOOT_IMG.sha256 -inkey $DIR/vble-qti.key -out $BOOT_IMG.sig -pkeyopt digest:sha256 -pkeyopt rsa_padding_mode:pkcs1
-  dd if=/dev/zero of=$BOOT_IMG.sig.padded bs=2048 count=1
-  dd if=$BOOT_IMG.sig of=$BOOT_IMG.sig.padded conv=notrunc
-  cat $BOOT_IMG.nonsecure $BOOT_IMG.sig.padded > $BOOT_IMG
-
-  # Copy to output dir
-  mkdir -p $OUTPUT_DIR
-  mv $BOOT_IMG $OUTPUT_DIR/
+  mkdir -p "$OUTPUT_DIR"
+  if [[ "$GROUND_CONTROL" == 1 ]]; then
+    mv Image-dtb "$OUTPUT_DIR/Image-dtb"
+  else
+    bash "$DIR/scripts/pack_boot.sh"
+    mv "$BOOT_IMG" "$OUTPUT_DIR/"
+  fi
   cd $DIR/agnos-kernel-sdm845
 
   echo "-- Install kernel UAPI headers --"
@@ -118,4 +109,8 @@ build_kernel() {
 }
 
 # Run build_kernel in container
-docker exec -u $(id -nu) $CONTAINER_ID bash -c "set -e; export DEFCONFIG=$DEFCONFIG DIR=$DIR TOOLS=$TOOLS TMP_DIR=$TMP_DIR OUTPUT_DIR=$OUTPUT_DIR BOOT_IMG=$BOOT_IMG; $(declare -f build_kernel); build_kernel"
+docker exec -e GROUND_CONTROL="$GROUND_CONTROL" -u $(id -nu) $CONTAINER_ID bash -c "set -e; export DEFCONFIG=$DEFCONFIG DIR=$DIR TOOLS=$TOOLS TMP_DIR=$TMP_DIR OUTPUT_DIR=$OUTPUT_DIR BOOT_IMG=$BOOT_IMG; $(declare -f build_kernel); build_kernel"
+
+if [[ "$GROUND_CONTROL" == 1 ]]; then
+  "$DIR/scripts/ground_control.sh" "$OUTPUT_DIR/Image-dtb" "$OUTPUT_DIR/boot.img"
+fi

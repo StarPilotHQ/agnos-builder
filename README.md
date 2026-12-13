@@ -115,3 +115,22 @@ Some concrete things on the roadmap:
 ## StarPilot image
 
 Version 20.2.1 retains the C3 device tree, NVMe and Bluetooth configuration, the StarPilot installer and branding, C3 Python dependencies, and the validated WebRTC ICE fix. Both legacy CFFI and nanobind Raylib bindings are included. Run scripts/validate_starpilot_inputs.sh before building. Image publication and changing the openpilot download manifest are separate release steps.
+
+## Optional Ground Control recovery
+
+The standard build still uses an empty ramdisk. To include recovery, use an ARM64 Docker builder and a reviewed commit of [Flash](https://github.com/StarPilotHQ/flash) containing the native recovery tools. Set these inputs before running the normal kernel build.
+
+```sh
+export GROUND_CONTROL=1
+export GC_FLASH_DIR=/path/to/flash
+export GC_FLASH_REVISION="$(git -C "$GC_FLASH_DIR" rev-parse HEAD)"
+export GC_PUBLIC_KEY=/path/to/release.pub.pem
+export GC_RELEASE_BASE=https://releases.example.org/ground-control
+./build_kernel.sh
+```
+
+Replace the example URL with the HTTPS directory used by the installer. Supply only the Ed25519 **public** release key. The build uses the existing AGNOS boot signing step. The packaging helper exports the pinned Flash tree, builds the ramdisk with this repository's slot tool, and verifies the final signature, kernel, load addresses, embedded tools and release configuration before replacing `output/boot.img`. A failed build must not be packaged. The usual system and OTA packaging commands then use that boot image.
+
+For a packaging-only check with an existing unpatched kernel, run `scripts/ground_control.sh /path/to/Image-dtb output/test-boot.img` with the same variables and an existing output directory. Use a separate candidate for hardware qualification before updating either StarPilot manifest.
+
+In Actions, set repository variables `GC_FLASH_REVISION` (full commit ID), `GC_PUBLIC_KEY_PEM` and `GC_RELEASE_BASE`. Select **Include Ground Control recovery** for a manual build with upload disabled. After qualification, setting `GROUND_CONTROL_ENABLED=1` selects the native build for subsequent workflow runs. Keep the Flash revision pinned until the replacement is reviewed. Updating a manifest to a boot image without recovery removes it on the next OTA.
