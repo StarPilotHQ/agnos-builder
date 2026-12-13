@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      ground_control:
+        description: Include Ground Control recovery in the boot image
+        required: false
+        default: false
+        type: boolean
       upload:
         description: Upload the built AGNOS artifacts
         required: false
@@ -64,6 +69,28 @@ jobs:
 
     - name: Check Bluetooth and legacy-device startup
       run: python3 -m unittest discover -s tests -v
+
+    - name: Configure pinned Ground Control recovery
+      if: vars.GROUND_CONTROL_ENABLED == '1' || inputs.ground_control
+      env:
+        GC_FLASH_REVISION: ${{ vars.GC_FLASH_REVISION }}
+        GC_PUBLIC_KEY_PEM: ${{ vars.GC_PUBLIC_KEY_PEM }}
+        GC_RELEASE_BASE: ${{ vars.GC_RELEASE_BASE }}
+      run: |
+        set -euo pipefail
+        [[ "$GC_FLASH_REVISION" =~ ^[0-9a-f]{40}$ ]]
+        [[ "$GC_RELEASE_BASE" =~ ^https://[^[:space:]]+/ground-control$ ]]
+        source_dir="$RUNNER_TEMP/ground-control-flash"
+        git init -q "$source_dir"
+        git -C "$source_dir" fetch --no-tags --depth=1 https://github.com/StarPilotHQ/flash.git "$GC_FLASH_REVISION"
+        printf '%s\n' "$GC_PUBLIC_KEY_PEM" > "$RUNNER_TEMP/ground-control.pub.pem"
+        {
+          echo "GROUND_CONTROL=1"
+          echo "GC_FLASH_REVISION=$GC_FLASH_REVISION"
+          echo "GC_FLASH_DIR=$source_dir"
+          echo "GC_PUBLIC_KEY=$RUNNER_TEMP/ground-control.pub.pem"
+          echo "GC_RELEASE_BASE=$GC_RELEASE_BASE"
+        } >> "$GITHUB_ENV"
 
     - name: Build kernel
       env:
