@@ -1,0 +1,18 @@
+--- a/setup.py
++++ b/setup.py
+@@ -86 +86 @@
+-            flags = ["-fPIC", "-fvisibility=hidden"]
++            flags = ["-fPIC", "-fvisibility=hidden", "-DBUILD_LIBTYPE_SHARED"]
+@@ -143 +143,2 @@
+-        extra_compile_args=["-std=c++17", "-fvisibility=hidden"],
++        extra_compile_args=["-std=c++17", "-fvisibility=hidden", "-DPy_LIMITED_API=0x030C0000"],
++        py_limited_api=True,
+--- a/src/Makefile
++++ b/src/Makefile
+@@ -908,0 +909 @@
++rcpu.o: CFLAGS += -O3
+--- a/src/rcpu.c
++++ b/src/rcpu.c
+@@ -677 +677 @@
+-  bool keep = (same || NV.redrawn) && reserve_nv12_pixels((size_t)n * (y1 - y0));
++  bool keep = (same || NV.redrawn || (size_t)n * (y1 - y0) <= 536 * 240) && reserve_nv12_pixels((size_t)n * (y1 - y0));

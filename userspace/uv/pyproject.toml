@@ -12,7 +12,7 @@ dependencies = [
   # amplifier.py
   "smbus2",
   # lpa.py, imported by the AGNOS updater in older openpilot releases
-  "pyserial",
+  "pyserial==3.5",
 
   # openpilot's installer and updater, and ~/.gitconfig
   "comma-deps-git-lfs",
@@ -37,6 +37,31 @@ dependencies = [
 
   # replaces capnproto and pycapnp in openpilot
   "comma-deps-fastcapnp",
+
+  # StarPort, Bluetooth and Galaxy talk to the system bus with it
+  "jeepney",
+
+  # comma three and StarPilot
+  "pyzmq",
+  "sentry-sdk",
+  "crcmod==1.7",
+  "kaitaistruct==0.11",
+  "aiohappyeyeballs==2.7.1",
+  "aiohttp==3.12.15",
+  "aiosignal==1.4.0",
+  "attrs==26.1.0",
+  "frozenlist==1.8.0",
+  "json-rpc==1.15.0",
+  "mapbox-earcut==1.0.3",
+  "multidict==6.7.1",
+  "onnx==1.18.0",
+  "opencv-python-headless==4.11.0.86",
+  "propcache==0.5.2",
+  "protobuf==7.35.1",
+  "pyaudio==0.2.14",
+  "typing-extensions==4.16.0",
+  "xattr==1.2.0",
+  "yarl==1.24.5",
 ]
 
 [tool.uv.sources]

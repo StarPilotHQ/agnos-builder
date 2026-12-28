@@ -22,6 +22,8 @@ else
   echo "timed out waiting for magic, ${SECONDS}s"
 fi
 
+sudo chown comma: /data/media
+
 handle_setup_keys () {
   # install default SSH key while still in setup
   if [[ ! -s /data/params/d/GithubSshKeys && ! -e /data/continue.sh ]]; then
@@ -91,6 +93,10 @@ while true; do
   while [ ! -f $INSTALLER ] && ps -p $setup_pid > /dev/null; do
     sleep 0.1
   done
+
+  # Setup exits after publishing the downloaded installer. Wait for its display
+  # resources to be released before the next client initializes scanout.
+  wait "$setup_pid"
 
   if [ ! -f $INSTALLER ]; then
     echo "setup ended without an installer, starting it again"

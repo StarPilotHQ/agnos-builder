@@ -42,6 +42,12 @@ RUN /tmp/agnos/base_setup.sh
 COPY ./userspace/openpilot_python_dependencies.sh /tmp/agnos/
 RUN /tmp/agnos/openpilot_python_dependencies.sh
 
+FROM agnos-base AS agnos-compiler-webrtc
+RUN apt-get update && apt-get install -yq --no-install-recommends python3-dev clang-tools-20 && \
+    ln -s /usr/lib/llvm-20/bin/clang-scan-deps /usr/local/bin/clang-scan-deps
+COPY ./userspace/webrtc /tmp/agnos/webrtc
+RUN bash /tmp/agnos/webrtc/build_libdatachannel.sh /tmp/webrtc-wheels /usr/local/venv/bin/python
+
 # ################### #
 # ###### AGNOS ###### #
 # ################### #
@@ -76,6 +82,12 @@ RUN source $XDG_DATA_HOME/venv/bin/activate && \
       --no-install-package teleoprtc \
       --no-install-package tinygrad
 
+COPY --from=agnos-compiler-webrtc /tmp/webrtc-wheels /tmp/agnos/webrtc-wheels
+COPY ./userspace/webrtc/check_ice.py /usr/comma/tests/webrtc_ice_check.py
+RUN uv pip install --python $XDG_DATA_HOME/venv/bin/python --no-index --no-deps \
+      --find-links /tmp/agnos/webrtc-wheels 'libdatachannel-py==2026.1.0.dev2+starpilot.ice1' && \
+    $XDG_DATA_HOME/venv/bin/python /usr/comma/tests/webrtc_ice_check.py
+
 # Install nice to haves
 COPY ./userspace/install_extras.sh /tmp/agnos/
 RUN /tmp/agnos/install_extras.sh
@@ -88,14 +100,19 @@ RUN rm -r /etc/update-motd.d/*
 RUN --mount=type=bind,source=userspace/root,target=/tmp/agnos/root \
     set -o pipefail && \
     tar -C /tmp/agnos/root --owner=0 --group=0 --mode=go-w -cf - . | tar -C / --no-overwrite-dir -xf -
+RUN --mount=type=bind,source=userspace/patch_setup.py,target=/tmp/patch_setup.py \
+    python3 /tmp/patch_setup.py /usr/comma/setup
 # Compile the vendor Ghostty definition supplied by the root filesystem overlay.
 RUN tic -x -o /usr/share/terminfo /usr/share/terminfo/ghostty.terminfo && \
     rm /usr/share/terminfo/ghostty.terminfo
-# The standalone apps share their Python runtime and native libraries.
+# StarPilot's setup, reset and updater are zipapps from the overlay. They only use the native libraries in here.
 RUN tar -xJf /usr/comma/agnos-apps.tar.xz -C /usr/comma --no-same-permissions && \
-    rm /usr/comma/agnos-apps.tar.xz && \
-    for app in setup reset updater; do ln -sfn agnos-apps/$app /usr/comma/$app; done
+    rm /usr/comma/agnos-apps.tar.xz
+COPY ./userspace/recovery_raylib/ /usr/local/venv/share/starpilot-recovery/raylib_nb/
+RUN cp /usr/comma/agnos-apps/raylib_nb/{_raylib_comma.so,_raylib_headless.so,libdrm.so.2} \
+    /usr/local/venv/share/starpilot-recovery/raylib_nb/
 COPY ./userspace/root/home/$USERNAME/.config/ /root/.config
+RUN mkdir -p /usr/lib/firmware/qca
 
 RUN chown -R $USERNAME: /home/$USERNAME
 
@@ -149,6 +166,10 @@ RUN rm -rf /usr/share/icons/* && \
     rm -rf /home/$USERNAME/.cache && \
     rm -rf /root/.cache && \
     apt-get clean
+
+RUN --mount=type=bind,source=userspace/graphics/raylib-c4,target=/tmp/c4-raylib \
+    echo '60340617a5b0aa0d824e08090fa1d77828c903e27f3acda2fa626d5c9412c521  /tmp/c4-raylib/comma_deps_raylib-6.0.0.1.post122+starpilot.1-cp312-abi3-linux_aarch64.whl' | sha256sum -c - && \
+    uv pip install --python /usr/local/venv/bin/python --no-index --no-deps /tmp/c4-raylib/comma_deps_raylib-6.0.0.1.post122+starpilot.1-cp312-abi3-linux_aarch64.whl
 
 # ################## #
 # ##### Image ###### #

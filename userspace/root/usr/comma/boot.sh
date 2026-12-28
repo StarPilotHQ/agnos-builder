@@ -132,8 +132,23 @@ function mount_data {
   chown comma: /data
   rm -rf /data/tmp
   # the rootfs symlinks /etc paths to these
-  mkdir -p /data/etc/netplan /data/etc/NetworkManager/system-connections /data/ssh /data/tmp
+  mkdir -p /data/media /data/etc/netplan /data/etc/NetworkManager/system-connections /data/ssh /data/tmp
+  for path in /data/etc/timezone /data/etc/localtime; do
+    [ -e "$path" ] || touch "$path"
+  done
   chown comma: /data/ssh /data/tmp
+}
+
+# the comma three keeps its recordings on an NVMe
+function mount_media {
+  wait_mount /data
+  if grep -q tici /sys/firmware/devicetree/base/model; then
+    # it might still be probing, and not every one has it
+    wait_for $PARTITION_TIMEOUT [ -b /dev/nvme0n1 ] || return 0
+  fi
+  [ -b /dev/nvme0n1 ] || return 0
+  mkdir -p /data/media
+  mount -o discard,nosuid,nodev /dev/nvme0n1 /data/media
 }
 
 function mount_cache {
@@ -382,7 +397,9 @@ function setup_gpios {
     34   # GPS_PWR_EN, not connected on mici but pigeond still drives it
     52   # LTE_BOOT
   )
-  if grep -q mici /sys/firmware/devicetree/base/model; then
+  if grep -q tici /sys/firmware/devicetree/base/model; then
+    pins+=(30 32 33)
+  elif grep -q mici /sys/firmware/devicetree/base/model; then
     pins+=(
       33   # GPS_SAFEBOOT_N
       32   # GPS_RST_N
@@ -405,6 +422,10 @@ function setup_gpios {
   chgrp -f gpio "${nodes[@]}"
   chmod -f 770 "${nodes[@]}"
 
+  if grep -q tici /sys/firmware/devicetree/base/model; then
+    echo high > "/sys/class/gpio/gpio$((base + 30))/direction"
+  fi
+
   return $ret
 }
 
@@ -414,6 +435,7 @@ run_init mount_pstore
 run_init mount_firmware
 run_init mount_persist
 run_init mount_data
+run_init mount_media
 run_init mount_cache
 run_init mount_tmp
 run_init mount_var
