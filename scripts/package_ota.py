@@ -196,7 +196,10 @@ if __name__ == "__main__":
   OTA_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
   # Hash in parallel, but keep compression and manifest order deterministic.
-  entries = GPTS + PARTITIONS
+  entries = GPTS + [x for x in PARTITIONS if x.path.exists()]
+  missing = [x.name for x in PARTITIONS if not x.path.exists()]
+  if missing:
+    print(f"Skipping optional missing partitions: {', '.join(missing)}")
   with ThreadPoolExecutor(max_workers=4) as executor:
     checksums = executor.map(checksum, entries)
     files = [(process_file(entry, hashes), entry.ota) for entry, hashes in zip(entries, checksums)]
