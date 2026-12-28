@@ -123,7 +123,7 @@ class TestAgnos(unittest.TestCase):
 
   def test_services_running(self):
     # started by params, not on every device, stopped by the rack, and done once the clock is right
-    skip = {"ssh", "adbd", "power_drop_monitor", "param_watcher", "timesync"}
+    skip = {"ssh", "adbd", "power_drop_monitor", "param_watcher", "timesync", "starpilot-bluetooth-radio", "bluetooth", "bluealsa"}
     log = read_log()
     for name in set(glob.glob("*", root_dir="/etc/service")) - skip:
       with self.subTest(service=name):
@@ -142,6 +142,17 @@ class TestAgnos(unittest.TestCase):
     # a package can bring these back
     for path in ("/usr/lib/systemd/systemd", "/usr/bin/udevadm", "/usr/lib/polkit-1/polkitd"):
       self.assertFalse(os.path.exists(path), path)
+
+  def test_system_bus(self):
+    names = run("dbus-send", "--system", "--print-reply", "--dest=org.freedesktop.DBus", "/", "org.freedesktop.DBus.ListNames")
+    self.assertIn('"org.freedesktop.Avahi"', names)
+
+  def test_bluetooth(self):
+    on = subprocess.run(["/usr/comma/bluetooth-enabled"]).returncode == 0
+    for name in ("starpilot-bluetooth-radio", "bluetooth", "bluealsa"):
+      self.assertEqual(service_pid(name) is not None, on, name)
+    if on:
+      self.assertIn("UP RUNNING", run("hciconfig", "hci0"))
 
   def test_limits(self):
     self.assertEqual(int(read("/proc/irq/default_smp_affinity"), 16), 3)

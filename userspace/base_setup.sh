@@ -38,6 +38,9 @@ apt-get install --no-install-recommends -yq \
     apport \
     apport-retrace \
     bc \
+    bluez \
+    bluez-alsa-utils \
+    dbus \
     dnsmasq-base \
     gdb \
     git \
@@ -47,6 +50,7 @@ apt-get install --no-install-recommends -yq \
     jq \
     kmod \
     less \
+    libasound2-plugin-bluez \
     libc6-dev \
     libnss-myhostname \
     llvm-20 \
@@ -59,6 +63,7 @@ apt-get install --no-install-recommends -yq \
     openssl \
     ppp \
     psmisc \
+    rfkill \
     rsync \
     rsyslog \
     strace \

@@ -56,6 +56,8 @@ rm /usr/share/glvnd/egl_vendor.d/50_mesa.json
 
 # nothing reads these, see boot.sh and services.sh
 rm -rf /usr/lib/udev /etc/udev /usr/lib/systemd /etc/systemd
+# services.sh runs these. D-Bus would start a second one if somebody asks before they're up
+rm /usr/share/dbus-1/system-services/{fi.w1.wpa_supplicant1,org.freedesktop.Avahi}.service
 # runit's own, for a keyboard's ctrl-alt-del
 rm /etc/runit/ctrlaltdel
 

@@ -37,6 +37,7 @@ function run {
   echo $$ > "$cgroup/cgroup.procs"
   cd /
   hook before
+  [ ! -x "$OVERRIDES/$NAME" ] || set -- "$OVERRIDES/$NAME"
   if [ "$user" != root ]; then
     export HOME="/home/$user" USER="$user" LOGNAME="$user"
     set -- setpriv --reuid="$user" --regid="$user" --init-groups "$@"
@@ -61,6 +62,19 @@ function log {
   done
   exec logger --size 8192 -t "$NAME"
 }
+
+# runit starts everything at once, so whatever uses the system bus waits for it
+function wait_for_bus {
+  local i
+  for i in {1..100}; do
+    [ ! -S /run/dbus/system_bus_socket ] || return 0
+    sleep 0.05
+  done
+  echo "no system bus after 5 s"
+}
+
+# openpilot can replace a service's command until the next boot, with an executable here. only root can write to it
+OVERRIDES=/run/service-overrides
 
 function hook {
   ! declare -F "$1_$NAME" > /dev/null || "$1_$NAME"
@@ -112,6 +126,7 @@ function before_magic {
 }
 
 function before_comma {
+  wait_for_bus
   ulimit -r 100  # realtime priority
   ulimit -e 30   # nice down to -10
   echo -500 > /proc/self/oom_score_adj
@@ -159,6 +174,35 @@ function before_qcom_wifi {
   echo 1 > /sys/kernel/boot_wlan/boot_wlan &
 }
 
+function before_dbus {
+  mkdir -p /run/dbus
+  rm -f /run/dbus/system_bus_socket  # from one that crashed, nothing would answer on it
+}
+
+function after_dbus { rm -f /run/dbus/system_bus_socket; }  # so whoever starts again waits for the next one
+
+function before_avahi-daemon { wait_for_bus; }
+
+# bluetooth-radio starts and stops these two
+function before_bluetooth { wait_for_bus; }
+function before_bluealsa {
+  mkdir -p -m 700 /var/lib/bluealsa
+  wait_for_bus
+}
+# they only register with the bluetoothd that's there when they start. openpilot adds the second, its phone bridge
+function after_bluetooth {
+  sv term bluealsa
+  [ ! -e /run/service/galaxy-ble-fork ] || sv term galaxy-ble-fork
+}
+
+function before_starpilot-bluetooth-radio {
+  /usr/comma/bluetooth-enabled || exec sv down starpilot-bluetooth-radio
+  wait_for_bus
+  # if the controller doesn't come up, end the service so runit tries again
+  { /usr/comma/bluetooth-radio ready || { echo "not ready, starting over"; kill -TERM $$; }; } &
+}
+function after_starpilot-bluetooth-radio { /usr/comma/bluetooth-radio cleanup; }
+
 function before_lte { /usr/comma/lte/lte.sh start; }
 function after_lte { timeout 5 /usr/comma/lte/lte.sh stop; }
 
@@ -175,7 +219,7 @@ function before_oneshots {
   sleep 2
   echo /usr/comma/uevent_helper.sh > /sys/kernel/uevent_helper
   # catch up with what appeared after boot.sh's sweep
-  chmod 664 /dev/bus/usb/*/*
+  /usr/comma/uevent_helper.sh --coldplug-usb
   find /dev/input -maxdepth 1 -type c -exec chgrp input {} + -exec chmod 666 {} +
 
   setpriv --reuid=comma --regid=comma --init-groups /usr/comma/debug.py |& logger -t agnos-debug &
@@ -196,7 +240,11 @@ run_service app root adbd /usr/comma/adbd
 run_service background root ssh /usr/sbin/sshd -D
 run_service background root param_watcher /usr/comma/param_watcher.sh
 run_service background root qcom_wifi /usr/comma/qcom_wifi
+run_service background root dbus dbus-daemon --system --nofork --nopidfile --syslog-only
 run_service background root networkd /usr/bin/python3 -IB /usr/comma/networkd.py
+run_service background root bluetooth /usr/libexec/bluetooth/bluetoothd
+run_service background root bluealsa /usr/bin/bluealsa -p a2dp-source
+run_service background root starpilot-bluetooth-radio /usr/comma/bluetooth-radio start
 run_service background root lte sleep infinity
 run_service background comma modem /usr/bin/python3 -u /usr/comma/modem.py
 run_service background root timesync /usr/bin/python3 -IS /usr/comma/timesync.py
@@ -220,6 +268,12 @@ chmod +x ./*/{run,finish,log/run}
 rm -r rsyslog/log
 # param_watcher.sh starts these
 touch ssh/down adbd/down
+# bluetooth-radio starts these
+touch bluetooth/down bluealsa/down
+# sv start waits for this
+echo "#!/bin/bash
+[ -e /run/starpilot-bluetooth-radio/ready ]" > starpilot-bluetooth-radio/check
+chmod +x starpilot-bluetooth-radio/check
 # runsvdir waits a second if this is newer than the clock
 touch -d @0 .
 
