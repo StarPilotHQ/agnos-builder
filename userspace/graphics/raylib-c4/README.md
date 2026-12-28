@@ -1,6 +1,6 @@
 # C4 Raylib package for AGNOS
 
-This wheel targets AGNOS 20.8.3 (AArch64, glibc 2.39).
+This wheel targets AGNOS 20.8.4 (AArch64, glibc 2.39).
 The base is comma-deps-raylib 6.0.0.1.post116 from PyPI,
 SHA-256 06b53da85f92857c1aaade5ee3cf66dafc89c21ae2ade1d636515904d7737e1e.
 The replacement nanobind backends use commaai/raylib commit

@@ -25,7 +25,7 @@ expect_hash() {
 }
 
 version="$(tr -d '\n' < "$DIR/VERSION")"
-[[ "$version" == "20.8.3" ]]
+[[ "$version" == "20.8.4" ]]
 expect_hash userspace/graphics/raylib-c4/comma_deps_raylib-6.0.0.1.post116+starpilot.1-cp312-abi3-linux_aarch64.whl 2abc3b9cb82f8751ebc3e96f2fe87580af3eafc9a0e4d22967f6960c6efbecd6
 expect_hash userspace/root/usr/comma/setup e04c63448610dbeaf57c8139450f8a314a7430336f3b3fc71eab4714a64d3129
 expect_hash userspace/root/usr/comma/reset 3b088e5a51d0823f99228a78e778adf1d18ba3b43e4aac881c6b353292c09df4
@@ -84,7 +84,7 @@ if command -v uv >/dev/null 2>&1; then
 fi
 
 kernel_ref="$(git -C "$DIR/agnos-kernel-sdm845" rev-parse HEAD 2>/dev/null || true)"
-[[ "$kernel_ref" == "b5ae1fb9589f6aedf0ba80e5f64891bc01c384f9" ]]
+[[ "$kernel_ref" == "01388226cb895e19cb94ab97fdb9669340e7e1be" ]]
 
 echo "StarPilot AGNOS inputs validated ($version, C3/Bluetooth, factory installer, WebRTC ICE fix)."
 
