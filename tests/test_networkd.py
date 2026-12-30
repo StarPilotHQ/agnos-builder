@@ -75,7 +75,7 @@ def test_no_hotspot_without_its_rules(nd, monkeypatch):
 
 def test_changing_networks_only_stops_forwarding_for_the_hotspot(nd):
   daemon = object.__new__(nd.Networkd)
-  daemon.leases, daemon.dnsmasq = {}, None
+  daemon.leases, daemon.dnsmasq, daemon.pan_iface = {}, None, ''
   nd.IP_FORWARD.write_text('1')
   daemon.drop('wlan0')
   assert nd.IP_FORWARD.read_text() == '1'
@@ -92,3 +92,30 @@ def test_a_lease_that_cannot_be_applied_is_not_kept(nd, monkeypatch):
   assert not dhcp.apply('192.168.1.5', options) and dhcp.bound == ''
   monkeypatch.setattr(nd, 'run', lambda *cmd, may_fail=False: True)
   assert dhcp.apply('192.168.1.5', options) and dhcp.bound == '192.168.1.5'
+
+
+def test_a_bluetooth_hotspots_name_servers_only_count_while_it_is_preferred(nd):
+  nd.set_dns('bnep0', ['172.20.10.1'], after_cellular=True)
+  assert servers(nd) == ['10.0.0.1', '10.0.0.2']
+  nd.set_dns('wlan0', ['192.168.1.1'])
+  assert servers(nd) == ['192.168.1.1']
+  nd.set_dns('bnep0', ['172.20.10.1'])
+  assert servers(nd) == ['172.20.10.1']
+  nd.flush('bnep0')
+  assert servers(nd) == ['192.168.1.1']
+
+
+def test_a_bluetooth_hotspot_belongs_to_the_client_that_asked(nd):
+  daemon = object.__new__(nd.Networkd)
+  daemon.leases, daemon.dnsmasq, daemon.car = {}, None, None
+  daemon.pan_client, daemon.pan_iface, daemon.pan_metric = None, '', nd.PAN_STANDBY_METRIC
+  owner, other = object(), object()
+  daemon.do_pan(owner, 'bnep0', False)
+  daemon.do_pan(other, 'bnep1', True)
+  assert (daemon.pan_client, daemon.pan_iface, daemon.pan_metric) == (owner, 'bnep0', nd.PAN_STANDBY_METRIC)
+  daemon.do_pan(owner, 'bnep0', True)
+  assert daemon.pan_metric == nd.PAN_ACTIVE_METRIC
+  with pytest.raises(ValueError):
+    daemon.do_pan(owner, 'wlan0', True)
+  daemon.do_pan(owner, '', False)
+  assert (daemon.pan_client, daemon.pan_iface) == (None, '') and ('ip', '-4', 'route', 'flush', 'dev', 'bnep0') in nd.ran
