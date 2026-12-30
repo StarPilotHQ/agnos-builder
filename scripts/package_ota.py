@@ -2,7 +2,6 @@
 import json
 import os
 import hashlib
-import shutil
 import struct
 import subprocess
 from copy import deepcopy
@@ -173,14 +172,6 @@ def process_file(entry, checksums):
     "has_ab": entry.has_ab,
     "ondevice_hash": ondevice_hash,
   }
-
-  if entry.name == "system":
-    ret["alt"] = {
-      "hash": hash_raw,
-      "url": "{remote_url}/" + xz_fn.name.replace(".img.xz", ".img"),
-      "size": size,
-    }
-    shutil.copy(entry.path, OTA_OUTPUT_DIR / f"{entry.path.stem}-{hash_raw}.img")
 
   if isinstance(entry, GPT):
     ret["gpt"] = {

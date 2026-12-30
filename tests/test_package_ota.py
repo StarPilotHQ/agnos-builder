@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PackageTests(unittest.TestCase):
-  def test_sparse_system_image(self):
+  def test_sparse_image_never_advertises_a_false_raw_alternative(self):
     spec = importlib.util.spec_from_file_location('package_ota', ROOT / 'scripts/package_ota.py')
     ota = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ota)
@@ -30,8 +30,7 @@ class PackageTests(unittest.TestCase):
       self.assertEqual(manifest['ondevice_hash'], hashlib.sha256(b'a' * 4096).hexdigest())
       self.assertEqual(manifest['size'], 8192)
       self.assertTrue(manifest['sparse'])
-      self.assertEqual(manifest['alt']['hash'], manifest['hash_raw'])
-      self.assertTrue((folder / f"system-{manifest['hash_raw']}.img").is_file())
+      self.assertNotIn('alt', manifest)
 
 
 if __name__ == '__main__':
