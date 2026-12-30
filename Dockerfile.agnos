@@ -171,6 +171,9 @@ RUN --mount=type=bind,source=userspace/graphics/raylib-c4,target=/tmp/c4-raylib 
     echo '60340617a5b0aa0d824e08090fa1d77828c903e27f3acda2fa626d5c9412c521  /tmp/c4-raylib/comma_deps_raylib-6.0.0.1.post122+starpilot.1-cp312-abi3-linux_aarch64.whl' | sha256sum -c - && \
     uv pip install --python /usr/local/venv/bin/python --no-index --no-deps /tmp/c4-raylib/comma_deps_raylib-6.0.0.1.post122+starpilot.1-cp312-abi3-linux_aarch64.whl
 
+COPY ./userspace/check_starpilot_runtime.py /tmp/check_starpilot_runtime.py
+RUN /usr/local/venv/bin/python /tmp/check_starpilot_runtime.py && rm /tmp/check_starpilot_runtime.py
+
 # ################## #
 # ##### Image ###### #
 # ################## #
