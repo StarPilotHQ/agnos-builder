@@ -1,6 +1,6 @@
 # agnos-builder
 
-This is the builder repo for AGNOS, our Ubuntu based OS. AGNOS runs on the comma 3X and [comma four](https://comma.ai/shop/comma-four).
+This is the builder repo for AGNOS, our Ubuntu based OS. This StarPilot build retains comma 3 support alongside the comma 3X and [comma four](https://comma.ai/shop/comma-four).
 
 > [!NOTE]
 > Use https://flash.comma.ai if you're looking to reflash your device to a clean factory state.
