@@ -8,6 +8,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
 TOOLS=$DIR/tools
 TMP_DIR=/tmp/agnos-builder-tmp
 OUTPUT_DIR=$DIR/output
+export CCACHE_DIR=${CCACHE_DIR:-$HOME/.cache/agnos-ccache}  # shared by all checkouts
 BOOT_IMG=./boot.img
 cd $DIR
 
@@ -30,7 +31,10 @@ docker build -f Dockerfile.builder -t agnos-meta-builder $DIR \
   --build-arg UID=$(id -u) \
   --build-arg GID=$(id -g)
 echo "Starting agnos-meta-builder container"
-CONTAINER_ID=$(docker run -d -v $DIR:$DIR -w $DIR agnos-meta-builder)
+mkdir -p $CCACHE_DIR
+CONTAINER_ID=$(docker run -d -v $DIR:$DIR -v $CCACHE_DIR:$CCACHE_DIR -w $DIR \
+  -e CCACHE_DIR -e CCACHE_MAXSIZE -e CCACHE_BASEDIR=$DIR -e CCACHE_NOHASHDIR=1 -e CCACHE_COMPILERCHECK=content \
+  agnos-meta-builder)
 
 # Cleanup container on exit
 trap "echo \"Cleaning up container:\"; \
@@ -51,25 +55,18 @@ build_kernel() {
   ARCH=$(uname -m)
   if [ "$ARCH" != "arm64" ] && [ "$ARCH" != "aarch64" ]; then
     export CROSS_COMPILE=$TOOLS/aarch64-linux-gnu-gcc/bin/aarch64-linux-gnu-
-    export CC=$TOOLS/aarch64-linux-gnu-gcc/bin/aarch64-linux-gnu-gcc
     export LD=$TOOLS/aarch64-linux-gnu-gcc/bin/aarch64-linux-gnu-ld.bfd
   fi
 
   # Build arm64 arch
   export ARCH=arm64
 
-  # Set ccache dir
-  export CCACHE_DIR=$DIR/.ccache
-
-  # Force ccache usage for kernel build (both target and host compilers)
+  # ccache for the host compiler. the target compiler is set with REAL_CC below
   export PATH="/usr/lib/ccache:$PATH"
-  export HOSTCC="ccache gcc"
-  export HOSTCXX="ccache g++"
 
-  # Keep the kernel banner independent of the host account and container hostname.
-  # Kernel version, compiler, build timestamp and source provenance stay intact.
-  export KBUILD_BUILD_USER="docker"
-  export KBUILD_BUILD_HOST="starpilot"
+  # Avoid LINUX_COMPILE_HOST to change on every run thus invalidating cache
+  # https://patchwork.kernel.org/project/linux-kbuild/patch/1302015561-21047-8-git-send-email-mmarek@suse.cz/
+  export KBUILD_BUILD_HOST="docker"
 
   # Disable all warnings
   export KCFLAGS="-w"
@@ -78,7 +75,7 @@ build_kernel() {
   echo "-- First make --"
   make $DEFCONFIG O=out
   echo "-- Second make: $(nproc --all) cores --"
-  make -j$(nproc --all) O=out  # Image-dtb
+  make -j$(nproc --all) O=out REAL_CC="ccache ${CROSS_COMPILE}gcc"  # Image-dtb
 
   # Turn on if you want perf
   # LDFLAGS=-static make -j$(nproc --all) -C tools/perf
@@ -92,7 +89,7 @@ build_kernel() {
   $TOOLS/mkbootimg \
     --kernel Image-dtb \
     --ramdisk /dev/null \
-    --cmdline "console=ttyMSM0,115200n8 isolcpus=6,7 quiet loglevel=3 earlycon=msm_geni_serial,0xA84000 androidboot.hardware=qcom androidboot.console=ttyMSM0 ehci-hcd.park=3 lpm_levels.sleep_disabled=1 service_locator.enable=1 androidboot.selinux=permissive firmware_class.path=/lib/firmware/updates net.ifnames=0 dyndbg=\"\"" \
+    --cmdline "console=ttyMSM0,115200n8 isolcpus=6,7 quiet loglevel=3 earlycon=msm_geni_serial,0xA84000 androidboot.hardware=qcom androidboot.console=ttyMSM0 ehci-hcd.park=3 lpm_levels.sleep_disabled=1 service_locator.enable=1 firmware_class.path=/firmware/image net.ifnames=0 dyndbg=\"\"" \
     --pagesize 4096 \
     --base 0x80000000 \
     --kernel_offset 0x8000 \

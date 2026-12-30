@@ -3,14 +3,8 @@
 # Setup symlinks to preserve non-volatile state on userdata
 
 # /etc
-rm -rf /etc/timezone /etc/localtime
-ln -s /data/etc/timezone /etc/timezone
-ln -s /data/etc/localtime /etc/localtime
-
 rm /etc/ssh/ssh_host*
 
-rm -rf /etc/NetworkManager/system-connections
-ln -s /data/etc/NetworkManager/system-connections /etc/NetworkManager/system-connections
 rm -rf /etc/netplan/
 ln -s /data/etc/netplan/ /etc/netplan
 
@@ -26,4 +20,4 @@ mv /home /usr/default && mkdir /home
 # setup mount points
 rm -rf /tmp && mkdir /tmp
 rm -rf /cache && mkdir /cache
-mkdir /firmware /dsp
+mkdir /firmware

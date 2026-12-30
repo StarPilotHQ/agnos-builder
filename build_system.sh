@@ -9,8 +9,6 @@ UBUNTU_FILE_CHECKSUM="7b2dced6dd56ad5e4a813fa25c8de307b655fdabc6ea9213175a92c48d
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null && pwd)"
 cd $DIR
 
-./scripts/validate_starpilot_inputs.sh
-
 BUILD_DIR="$DIR/build"
 OUTPUT_DIR="$DIR/output"
 
@@ -54,7 +52,7 @@ if [ ! -z "$NS" ]; then
   fi
   BUILD="nsc build --region ${NS_REGION:-us} --output-local $BUILD_DIR/image --build-arg ZSTD=1"
 fi
-GIT_HASH=${GIT_HASH:-$(git --git-dir=$DIR/.git rev-parse HEAD)}
+GIT_HASH=${GIT_HASH:-$(git -C "$DIR" rev-parse HEAD)}
 rm -rf $BUILD_DIR/image
 $BUILD -f Dockerfile.agnos $DIR --platform=linux/arm64 \
   --build-arg UBUNTU_BASE_IMAGE=$UBUNTU_FILE \

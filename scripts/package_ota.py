@@ -2,6 +2,7 @@
 import json
 import os
 import hashlib
+import shutil
 import struct
 import subprocess
 from copy import deepcopy
@@ -173,6 +174,14 @@ def process_file(entry, checksums):
     "ondevice_hash": ondevice_hash,
   }
 
+  if entry.name == "system":
+    ret["alt"] = {
+      "hash": hash_raw,
+      "url": "{remote_url}/" + xz_fn.name.replace(".img.xz", ".img"),
+      "size": size,
+    }
+    shutil.copy(entry.path, OTA_OUTPUT_DIR / f"{entry.path.stem}-{hash_raw}.img")
+
   if isinstance(entry, GPT):
     ret["gpt"] = {
       "lun": entry.lun,
@@ -187,10 +196,7 @@ if __name__ == "__main__":
   OTA_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
   # Hash in parallel, but keep compression and manifest order deterministic.
-  entries = GPTS + [x for x in PARTITIONS if x.path.exists()]
-  missing = [x.name for x in PARTITIONS if not x.path.exists()]
-  if missing:
-    print(f"Skipping optional missing partitions: {', '.join(missing)}")
+  entries = GPTS + PARTITIONS
   with ThreadPoolExecutor(max_workers=4) as executor:
     checksums = executor.map(checksum, entries)
     files = [(process_file(entry, hashes), entry.ota) for entry, hashes in zip(entries, checksums)]

@@ -7,14 +7,9 @@ apt-get update
 apt-get install --no-install-recommends -yq \
     clang-20 \
     curl \
-    libdbus-1-dev \
     libdrm-dev \
-    libgbm-dev \
     libglib2.0-0t64 \
     libportaudio2 \
-    libzmq5 \
-    portaudio19-dev \
-    libasound2-dev \
     make \
     pkg-config \
     wget

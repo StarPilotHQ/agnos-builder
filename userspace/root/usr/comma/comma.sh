@@ -8,11 +8,6 @@ CONTINUE="/data/continue.sh"
 INSTALLER="/tmp/installer"
 RESET_TRIGGER="/data/__system_reset__"
 
-# blip power to ~5W to see if the PSU is stable
-if grep -q mici /sys/firmware/devicetree/base/model; then
-  sudo timeout --kill-after=2 5 /home/comma/power_burn_max 0.3 2 &
-fi
-
 echo "waiting for magic"
 for i in {1..2000}; do
   if [ -S /tmp/drmfd.sock ]; then
@@ -26,8 +21,6 @@ if [ -S /tmp/drmfd.sock ]; then
 else
   echo "timed out waiting for magic, ${SECONDS}s"
 fi
-
-sudo chown comma: /data/media
 
 handle_setup_keys () {
   # install default SSH key while still in setup
@@ -58,7 +51,7 @@ if [ ! -f /run/comma-booted ]; then
     echo "launching system reset, reset trigger present"
     rm -f $RESET_TRIGGER
     $RESET
-  elif (( "$(cat /sys/class/input/input2/device/touch_count)" > 4 )); then
+  elif (( "$(cat /sys/bus/platform/devices/894000.i2c/i2c-*/*/touch_count)" > 4 )); then
     echo "launching system reset, got taps"
     $RESET --tap-reset
   elif ! mountpoint -q /data; then
@@ -74,6 +67,11 @@ ln -s /data/tmp/vscode-server ~/.cursor-server
 ln -s /data/tmp/vscode-server ~/.windsurf-server
 
 while true; do
+  # a power cut right after the install can leave it empty
+  if [ ! -s $CONTINUE ]; then
+    rm -f $CONTINUE
+  fi
+
   handle_setup_keys
 
   if [ -f $CONTINUE ]; then
@@ -90,13 +88,15 @@ while true; do
   sudo abctl --set_success
 
   echo "waiting for installer"
-  while [ ! -f $INSTALLER ]; do
+  while [ ! -f $INSTALLER ] && ps -p $setup_pid > /dev/null; do
     sleep 0.1
   done
 
-  # Setup exits after publishing the downloaded installer. Wait for its display
-  # resources to be released before the next client initializes scanout.
-  wait "$setup_pid"
+  if [ ! -f $INSTALLER ]; then
+    echo "setup ended without an installer, starting it again"
+    sleep 1  # don't spin if it crashes right away
+    continue
+  fi
 
   # run installer and wait for continue.sh
   chmod +x $INSTALLER
@@ -105,4 +105,5 @@ while true; do
   while [ ! -f $CONTINUE ] && ps -p $! > /dev/null; do
     sleep 0.1
   done
+  pkill -f "$SETUP"
 done
