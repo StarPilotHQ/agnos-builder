@@ -16,8 +16,8 @@ apt-get update && apt-get install -y --no-install-recommends \
   tree \
   wavemon \
   avahi-daemon \
-  adb \
-  avahi-utils
+  avahi-utils \
+  adb
 
 # Install the full upstream terminfo database, including modern terminals.
 # Pin the snapshot so image builds remain reproducible.

@@ -148,39 +148,44 @@ class CleanupTests(unittest.TestCase):
       state.write_bytes(b'pairing remains across service restarts')
       definitions = RADIO.read_text().split('case "${1:-}" in', 1)[0]
       log = folder / 'calls'
-      for name in ['systemctl', 'rfkill', 'mountpoint', 'umount']:
+      for name in ['sv', 'rfkill', 'mountpoint', 'umount']:
         script = folder / name
         script.write_text('#!/bin/bash\necho "' + name + ' $*" >> "$BT_TEST_LOG"\n' +
-                          ('[[ "$BT_FAIL_STOP" != 1 ]]\n' if name == 'systemctl' else 'exit 0\n'))
+                          ('[[ "$BT_FAIL_STOP" != 1 ]]\n' if name == 'sv' else 'exit 0\n'))
         script.chmod(0o755)
       script = folder / 'cleanup.sh'
-      script.write_text(definitions + '\npower() { echo "power $*" >> "$BT_TEST_LOG"; }\ncleanup\n')
+      state_dir = folder / 'state'
+      state_dir.mkdir()
+      (state_dir / 'ready').touch()
+      script.write_text(definitions + f'\nSTATE_DIR={state_dir}\n' + '\npower() { echo "power $*" >> "$BT_TEST_LOG"; }\ncleanup\n')
       env = dict(os.environ, PATH=str(folder) + os.pathsep + os.environ['PATH'],
                  BT_TEST_LOG=str(log), BT_FAIL_STOP=str(int(fail_stop)))
       result = subprocess.run(['bash', '-e', str(script)], env=env, capture_output=True, timeout=5)
       self.assertEqual(state.read_bytes(), b'pairing remains across service restarts')
+      self.assertFalse((state_dir / 'ready').exists())
       return result.returncode, log.read_text().splitlines()
 
   def test_failed_start_cleanup_stops_daemons_before_unmount(self):
     for _ in range(3):
       code, calls = self.cleanup()
       self.assertEqual(code, 0)
-      self.assertEqual(calls[0], 'systemctl stop bluealsa.service bluetooth.service')
+      self.assertEqual(calls[0], 'sv -w 5 stop bluealsa bluetooth')
       self.assertEqual(sum(c.startswith('umount ') for c in calls), 3)
 
   def test_failed_daemon_stop_keeps_pairing_storage_mounted(self):
     code, calls = self.cleanup(True)
     self.assertNotEqual(code, 0)
-    self.assertEqual(calls, ['systemctl stop bluealsa.service bluetooth.service'])
+    self.assertEqual(calls, ['sv -w 5 stop bluealsa bluetooth'])
 
-  def test_start_is_queued_before_continuing_and_failure_cleanup_is_registered(self):
+  def test_services_start_with_the_radio_and_not_at_boot(self):
     source = RADIO.read_text()
-    self.assertIn('systemctl --no-block start bluetooth.service >/dev/null 2>&1\n', source)
-    self.assertNotIn('start bluetooth.service >/dev/null 2>&1 &', source)
-    service = (ROOT / 'userspace/root/usr/lib/systemd/system/starpilot-bluetooth-radio.service').read_text()
-    self.assertIn('ExecStopPost=/usr/comma/bluetooth-radio cleanup', service)
-    self.assertIn('ExecStart=/usr/comma/bluetooth-radio start', service)
-    self.assertIn('TimeoutStartSec=60', service)
+    self.assertNotIn('systemctl', source)
+    self.assertNotIn('busctl', source)
+    self.assertLess(source.index('sv up bluetooth\n'), source.index('mount -o ro,nosuid,nodev,noexec'))
+    services = (ROOT / 'userspace/root/usr/comma/services.sh').read_text()
+    self.assertIn('touch bluetooth/down bluealsa/down', services)
+    self.assertIn('/usr/comma/bluetooth-enabled || exec sv down starpilot-bluetooth-radio', services)
+    self.assertIn('function after_starpilot-bluetooth-radio { /usr/comma/bluetooth-radio cleanup; }', services)
 
 
 if __name__ == '__main__':

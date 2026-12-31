@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select DRM installers from comma's installer service in the pinned setup zipapp."""
+"""Ask comma's installer service for AGNOS 21's installers in the pinned setup zipapp."""
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -12,7 +12,7 @@ def patch_setup(path: Path) -> None:
   # select the display backend, including when it serves a fork installer.
   installer_header = b'''installer_hosts = ("installer.comma.ai", "openpilot.comma.ai",
                          "openpilot-test.comma.ai", "openpilot-nightly.comma.ai")
-      user_agent = "AGNOSSetup-20.6" if urlparse(self.download_url).hostname in installer_hosts else USER_AGENT
+      user_agent = "AGNOSSetup-21" if urlparse(self.download_url).hostname in installer_hosts else USER_AGENT
       headers = {"User-Agent": user_agent,'''
   targets = {f'openpilot/system/ui/{model}_setup.py' for model in ('tici', 'mici')}
   with TemporaryDirectory(dir=path.parent) as temp:

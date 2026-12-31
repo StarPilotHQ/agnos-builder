@@ -117,7 +117,7 @@ pkill() { :; }
       self.assertEqual(node.stat().st_mode & 0o777, 0o600)
 
   def test_c3_hub_and_gps_setup_without_changing_other_boards(self):
-    source = (COMMA / 'boot.sh').read_text().split('function setup_gpios {', 1)[1].split('\nrun_init mount_dsp', 1)[0]
+    source = (COMMA / 'boot.sh').read_text().split('function setup_gpios {', 1)[1].split('\nrun_init mount_dev', 1)[0]
     source = 'function setup_gpios {' + source + '\nsetup_gpios\n'
     source = source.replace('/sys/', str(self.sys) + '/').replace('chgrp -f gpio', 'chgrp -f "$(id -gn)"')
     model = self.sys / 'firmware/devicetree/base/model'
@@ -125,6 +125,9 @@ pkill() { :; }
     gpio = self.sys / 'class/gpio'
     gpio.mkdir(parents=True)
     (gpio / 'export').touch()
+    base = self.sys / 'bus/platform/devices/3400000.pinctrl/gpio/gpiochip0/base'
+    base.parent.mkdir(parents=True)
+    base.write_text('0\n')
     pins = [30, 32, 33, 34, 49, 50, 52, 116, 124, 134, 1264]
     for device in ['comma tici', 'comma tizi', 'comma mici', 'ultimate provisioning']:
       with self.subTest(device=device):
@@ -144,9 +147,8 @@ pkill() { :; }
           self.assertEqual((gpio / f'gpio{pin}/value').stat().st_mode & 0o777, expected)
 
   def test_service_reconciles_usb_after_installing_hotplug_helper(self):
-    service = (ROOT / 'userspace/root/usr/lib/systemd/system/uevent-helper.service').read_text()
-    self.assertIn('ExecStartPost=/usr/comma/uevent_helper.sh --coldplug-usb', service)
-    self.assertLess(service.index('echo /usr/comma/uevent_helper.sh'), service.index('--coldplug-usb'))
+    services = (COMMA / 'services.sh').read_text()
+    self.assertLess(services.index('echo /usr/comma/uevent_helper.sh'), services.index('uevent_helper.sh --coldplug-usb'))
 
   def test_bluetooth_finds_both_slots_without_udev_links(self):
     source = (COMMA / 'bluetooth-radio').read_text().split('  slot="', 1)[1].split('  [[ -b "$device" ]]', 1)[0]

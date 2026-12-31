@@ -13,46 +13,60 @@ apt-get install --no-install-recommends -yq ca-certificates curl sudo wget
 
 # Base packages, development tools, and networking.
 apt-get upgrade -yq
+
+# AGNOS uses runit, and has no udev or polkit. This stands in for them where other packages depend on them,
+# so that they never get installed, neither here nor by apt on a device.
+mkdir -p /tmp/no-systemd/DEBIAN
+cat > /tmp/no-systemd/DEBIAN/control <<EOF
+Package: agnos-no-systemd
+Version: 1
+Architecture: all
+Protected: yes
+Maintainer: comma
+Depends: runit, sysuser-helper, systemd-standalone-sysusers
+Description: stands in for systemd, udev and polkit
+Provides: systemd (= 255.4), systemd-sysv, libpam-systemd, default-logind, logind, udev (= 255.4), polkitd
+Conflicts: systemd, systemd-sysv, systemd-timesyncd, libpam-systemd, udev, polkitd
+EOF
+dpkg-deb --build /tmp/no-systemd
+apt-get install -yq /tmp/no-systemd.deb
+rm -r /tmp/no-systemd /tmp/no-systemd.deb
+
 apt-get install --no-install-recommends -yq \
     adduser \
     alsa-utils \
-    bluez \
-    bluez-alsa-utils \
-    libasound2-plugin-bluez \
-    rfkill \
     apport \
     apport-retrace \
     bc \
+    bluez \
+    bluez-alsa-utils \
+    dbus \
     dnsmasq-base \
     gdb \
     git \
-    iptables-persistent \
+    iproute2 \
+    iptables \
     iputils-ping \
     jq \
     kmod \
     less \
+    libasound2-plugin-bluez \
     libc6-dev \
-    libegl-dev \
-    libegl1 \
-    libgles-dev \
-    libgles1 \
-    libgles2 \
     libnss-myhostname \
     llvm-20 \
     locales \
     lsof \
     make \
-    network-manager \
+    netplan-generator \
     openssh-client \
     openssh-server \
     openssl \
     ppp \
     psmisc \
+    rfkill \
     rsync \
+    rsyslog \
     strace \
-    systemd \
-    systemd-resolved \
-    systemd-timesyncd \
     tmux \
     usbutils \
     vim \
@@ -63,12 +77,23 @@ useradd -G sudo -m -s /bin/bash "$USERNAME"
 echo "$USERNAME:$PASSWD" | chpasswd
 groupadd gpio
 groupadd gpu
-usermod -aG root,video,gpio,adm,gpu,audio,disk,dialout,systemd-journal,netdev "$USERNAME"
+groupadd input
+usermod -aG root,video,gpio,adm,gpu,audio,disk,dialout,netdev "$USERNAME"
 echo "$USERNAME ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
 
 # Kernel and scheduling settings.
-echo "net.ipv4.conf.all.rp_filter = 2" >> /etc/sysctl.conf
-echo "vm.dirty_expire_centisecs = 200" >> /etc/sysctl.conf
+rm /etc/sysctl.d/10-bufferbloat.conf  # this kernel doesn't have fq_codel, and sysctl fails if one doesn't exist
+echo "net.ipv4.conf.all.rp_filter = 2" >> /etc/sysctl.d/99-comma.conf
+# after a switch from Wi-Fi to Ethernet, ask for the router with the new address. it can ignore the old one, and nothing gets out for 1-3 s
+echo "net.ipv4.conf.all.arp_announce = 2" >> /etc/sysctl.d/99-comma.conf
+echo "vm.dirty_expire_centisecs = 200" >> /etc/sysctl.d/99-comma.conf
+echo "kernel.sched_boost = 1" >> /etc/sysctl.d/99-comma.conf
+echo "kernel.pid_max = 4194304" >> /etc/sysctl.d/99-comma.conf
+echo "net.unix.max_dgram_qlen = 512" >> /etc/sysctl.d/99-comma.conf
+# native crashes go to apport, for openpilot's tombstoned. its own way to set this takes a slow Python start
+echo "kernel.core_pattern = |/usr/share/apport/apport -p%p -s%s -c%c -d%d -P%P -u%u -g%g -F%F -- %E" >> /etc/sysctl.d/99-comma.conf
+echo "kernel.core_pipe_limit = 10" >> /etc/sysctl.d/99-comma.conf
+echo "fs.suid_dumpable = 2" >> /etc/sysctl.d/99-comma.conf
 echo "$USERNAME - rtprio 100" >> /etc/security/limits.conf
 echo "$USERNAME - nice -10" >> /etc/security/limits.conf
 
@@ -83,7 +108,6 @@ ln -sf /bin/bash /bin/sh
 mkdir /usr/lib64
 ln -s usr/lib64 /lib64
 
-# Install Ubuntu's graphics development files before replacing their libraries.
 /tmp/agnos/openpilot_dependencies.sh
 
 # Versioned LLVM packages don't provide the unversioned commands.

@@ -11,15 +11,17 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-assert Path('/VERSION').read_text().strip() == '20.8.4'
+assert Path('/VERSION').read_text().strip() == '21.0.1'
 for name in ('crcmod', 'serial', 'kaitaistruct', 'capnp', 'aiohttp', 'jsonrpc', 'mapbox_earcut',
-             'onnx', 'cv2', 'pyaudio', 'xattr', 'zmq'):
+             'onnx', 'cv2', 'pyaudio', 'xattr', 'zmq', 'sentry_sdk', 'jeepney'):
   importlib.import_module(name)
-assert importlib.metadata.version('pycapnp') == '2.1.0'
+assert importlib.metadata.version('pycapnp') == '2.3.0'
 assert importlib.metadata.version('libusb1') == '3.1.0'
-assert importlib.metadata.version('comma-deps-raylib') == '6.0.0.1.post116+starpilot.1'
+assert importlib.metadata.version('comma-deps-raylib') == '6.0.0.1.post122+starpilot.1'
 
 for name in ('libzmq.so.5', 'libusb-1.0.so.0', 'libstdc++.so.6', 'libgcc_s.so.1', 'libc.so.6', 'libm.so.6', 'libzstd.so.1'):
+  ctypes.CDLL(name)
+for name in ('libcutils.so.0', 'liblog.so.0'):  # openpilot's DSP libraries need these
   ctypes.CDLL(name)
 ffmpeg = importlib.import_module('ffmpeg')
 for name in ('libavformat.so.61', 'libavcodec.so.61', 'libavutil.so.59'):
@@ -35,15 +37,22 @@ with TemporaryDirectory() as temp:
   updater = Path(temp) / 'updater'
   for legacy in (True, False):
     with ZipFile(updater, 'w') as archive:
-      archive.writestr('__main__.py', f'''
-import pyray
-assert pyray.__file__.startswith('/usr/local/legacy-raylib/') == {legacy}, pyray.__file__
-if {legacy}:
-  assert hasattr(pyray, 'GuiTextAlignment')
-''')
+      archive.writestr('__main__.py', "print('own updater')")
       archive.writestr('openpilot/system/ui/widgets/label.py', 'rl.GuiTextAlignment' if legacy else '')
-    subprocess.run([sys.executable, '-I', str(updater)], env=dict(os.environ, RAYLIB_BACKEND='headless'),
-                   check=True, timeout=30)
+    code = f"""
+import os, runpy, sys
+def execv(path, args):
+  print('exec', path, *args[1:])
+  sys.exit()
+os.execv = execv
+sys.argv = [{str(updater)!r}, 'agnos.py', 'agnos.json']
+import importlib
+sys.modules.pop('agnos_legacy_updater', None)
+importlib.import_module('agnos_legacy_updater')
+runpy.run_path(sys.argv[0], run_name='__main__')
+"""
+    result = subprocess.run([sys.executable, '-c', code], check=True, capture_output=True, text=True, timeout=30)
+    assert result.stdout.strip() == ('exec /usr/comma/updater agnos.py agnos.json' if legacy else 'own updater'), result
 
 for package in ('raylib', 'raylib_nb'):
   folder = Path(importlib.util.find_spec(package).origin).parent
@@ -52,11 +61,22 @@ for package in ('raylib', 'raylib_nb'):
   result = subprocess.run(['ldd', str(libraries[0])], check=True, capture_output=True, text=True)
   assert 'not found' not in result.stdout, result.stdout
 
-assert '/dev/nvme0n1 /data/media' in Path('/etc/fstab').read_text()
+# the GPU's libraries are gone, so nothing may need them
+for path in ('/usr/comma/installer', '/usr/comma/agnos-apps/raylib_nb/_raylib_comma.so'):
+  needed = subprocess.run(['readelf', '-d', path], check=True, capture_output=True, text=True).stdout
+  assert not any(name in needed for name in ('EGL', 'GLES', 'libgbm')), needed
+  assert 'not found' not in subprocess.run(['ldd', path], check=True, capture_output=True, text=True).stdout, path
+
 assert Path('/lib/firmware/qca').is_dir()
-assert Path('/usr/comma/bluetooth-radio').is_file()
-assert Path('/usr/lib/systemd/system/starpilot-bluetooth-radio.service').is_file()
-assert 'HandlePowerKeyLongPress=ignore' in Path('/etc/systemd/logind.conf').read_text()
+# networkd owns Wi-Fi, this would fight it
+assert not Path('/usr/sbin/NetworkManager').exists()
+for path in ('/usr/comma/bluetooth-radio', '/usr/comma/bluetooth-enabled', '/usr/libexec/bluetooth/bluetoothd',
+             '/usr/bin/bluealsa', '/usr/bin/btattach', '/usr/bin/bluetoothctl', '/usr/bin/hciconfig', '/usr/sbin/rfkill',
+             '/usr/bin/dbus-daemon', '/usr/bin/dbus-send', '/usr/sbin/wpa_supplicant',
+             '/usr/sbin/dnsmasq', '/usr/bin/avahi-resolve', '/usr/bin/unshare'):
+  assert os.access(path, os.X_OK), path
+for name in ('bluetooth.conf', 'avahi-dbus.conf'):
+  assert (Path('/etc/dbus-1/system.d') / name).is_file() or (Path('/usr/share/dbus-1/system.d') / name).is_file(), name
 for name in ('setup', 'installer', 'reset', 'updater'):
   assert os.access(Path('/usr/comma') / name, os.X_OK), name
 for backend in ('comma', 'headless'):
@@ -91,10 +111,10 @@ if name == 'setup':
   ui = importlib.import_module('openpilot.system.ui.' + ('mici' if model == 'mici' else 'tici') + '_setup')
   HARDWARE.get_serial = lambda: 'test-serial'
   installer_urls = (
-    (ui.OPENPILOT_URL, '20.6'),
-    ('https://installer.comma.ai/StarPilotHQ/stable', '20.6'),
-    ('https://openpilot-test.comma.ai', '20.6'),
-    ('https://example.invalid/install', '20.8.4'),
+    (ui.OPENPILOT_URL, '21'),
+    ('https://installer.comma.ai/StarPilotHQ/stable', '21'),
+    ('https://openpilot-test.comma.ai', '21'),
+    ('https://example.invalid/install', '21.0.1'),
   )
 
   class StopBeforeDownload(BaseException):

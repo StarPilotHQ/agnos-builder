@@ -25,6 +25,7 @@ Build: agnos-builder <commit link>
 - [ ] [`/usr/comma/test_agnos.py`](userspace/root/usr/comma/test_agnos.py) passes after every boot
   - [ ] 10/10 cold boots
   - [ ] 10/10 warm boots
+  - [ ] 10/10 warm boots after a reboot in the first 10 s of the last one
 - [ ] [`test_onroad`](https://github.com/commaai/openpilot/blob/master/openpilot/selfdrive/test/test_onroad.py) passes 20/20
 - [ ] Wi-Fi: lists networks and connects
 - [ ] Modem sees the SIM and a cell tower, no data plan needed: `/dev/shm/modem` has an `iccid` and a `signal_strength`
@@ -32,7 +33,7 @@ Build: agnos-builder <commit link>
 - [ ] Clean openpilot build: `scons -c && ./openpilot/system/manager/build.py`
 - [ ] Factory reset
   - [ ] from openpilot menu
-  - [ ] tapping on boot: `echo 5 > /tmp/taps && sudo mount --bind /tmp/taps /sys/class/input/input2/device/touch_count && sudo rm /run/comma-booted && sudo systemctl restart comma`
+  - [ ] tapping on boot: `echo 5 > /tmp/taps && sudo mount --bind /tmp/taps /sys/bus/platform/devices/894000.i2c/i2c-*/*/touch_count && sudo rm /run/comma-booted && sudo sv restart comma`
   - [ ] corrupt userdata: `dd if=/dev/zero of=/dev/disk/by-partlabel/userdata count=10 bs=1M`
 - [ ] Clean setup: factory reset -> install openpilot -> openpilot works (candidate is this PR)
   - [ ] release AGNOS, candidate openpilot
