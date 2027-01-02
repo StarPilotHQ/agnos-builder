@@ -1,3 +1,7 @@
+# StarPilot AGNOS 21.0.2
+
+- Restore Wi-Fi on boards without a SOM-specific file using the modem partition’s default board data.
+
 # StarPilot AGNOS 21.0.1
 
 - **agnos-builder** is based on comma's `b96a418`, Disable SELinux (#820).

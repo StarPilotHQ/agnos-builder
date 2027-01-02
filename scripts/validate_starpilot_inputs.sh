@@ -25,7 +25,7 @@ expect_hash() {
 }
 
 version="$(tr -d '\n' < "$DIR/VERSION")"
-[[ "$version" == "21.0.1" ]]
+[[ "$version" == "21.0.2" ]]
 expect_hash userspace/graphics/raylib-c4/comma_deps_raylib-6.0.0.1.post122+starpilot.1-cp312-abi3-linux_aarch64.whl 60340617a5b0aa0d824e08090fa1d77828c903e27f3acda2fa626d5c9412c521
 expect_hash userspace/root/usr/comma/setup c873ca17af90dcf48a2167f31942b53898aa50202cc9c81e637db98965808b0a
 expect_hash userspace/root/usr/comma/reset da5b1cf0dfd3682dce8522ac0fed48fc468ff2d0b9f17506a7141b3bbea5271a

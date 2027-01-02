@@ -305,6 +305,16 @@ static uint16_t wlfw_request(int fd, struct qmi *m) {
   return result ? result[1] : 1;
 }
 
+static FILE *open_board_data(char path[64], int som_id) {
+  snprintf(path, 64, "/usr/comma/wlan/bdwlan.b%02x", som_id);
+  FILE *f = fopen(path, "r");
+  if (!f && errno == ENOENT) {
+    strcpy(path, "/firmware/image/bdwlan.bin");
+    f = fopen(path, "r");
+  }
+  return f;
+}
+
 static void wlfw_setup(uint32_t node, uint32_t port) {
   // comma 3X and four have different antennas
   int som_id;
@@ -313,8 +323,7 @@ static void wlfw_setup(uint32_t node, uint32_t port) {
   FILE *f = fopen("/sys/devices/platform/vendor/vendor:gpio-som-id/som_id", "r");
   if (!f || fscanf(f, "%d", &som_id) != 1) err(1, "som_id");
   fclose(f);
-  snprintf(path, sizeof(path), "/usr/comma/wlan/bdwlan.b%02x", som_id);
-  if (!(f = fopen(path, "r"))) err(1, "%s", path);
+  if (!(f = open_board_data(path, som_id))) err(1, "%s", path);
   uint32_t size = fread(bdf, 1, sizeof(bdf), f);
   if (size == 0 || ferror(f)) errx(1, "can't read %s", path);
   fclose(f);
@@ -420,4 +429,5 @@ int main(void) {
       pids[i] = start(i);
     }
   }
+  return 0;
 }
